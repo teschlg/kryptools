@@ -56,7 +56,7 @@ def dlog_rho(a: int, b: int, n: int, m: int = None, brent=0) -> int:
             d = gcd(beta_y - beta_x, m)
             mm = m // d
             if (alpha_x - alpha_y) % d != 0:
-                return None  # no solution
+                raise ValueError("DLP not solvable.")
             l = (((alpha_x - alpha_y) // d) * pow((beta_y - beta_x) // d, -1, mm)) % mm
             while pow(a, l, n) != b:
                 if l >= m:
