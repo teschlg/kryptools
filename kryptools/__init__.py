@@ -16,7 +16,7 @@ from .dlp import dlog
 from .ec import EC_Weierstrass
 from .la import Matrix, zeros, eye, circulant, BinaryMatrix
 from .lat import Lattice, random_unimodular_matrix
-from .lat2 import q_ary_lattice, gram_det, hadamard_ratio, hermite_factor, root_hermite_factor, hermite_nf, gram_schmidt, babai_round_cvp, babai_plane_cvp, babai_plane_bnd, lll, svp, cvp, sis, isis, sis_search, isis_search
+from .lat2 import q_ary_lattice, gram_det, hadamard_ratio, hermite_factor, root_hermite_factor, hermite_nf, gram_schmidt, babai_round_cvp, babai_round_bnd, babai_plane_cvp, babai_plane_bnd, lll, svp, cvp, sis, isis, sis_search, isis_search
 from .poly import Poly, PolyBinMult, lagrange_interpolation, sylvester, resultant
 from .Zmod import Zmod
 from .GF2 import GF2, GF2_aes, GF2_miniaes, GF2_ghash

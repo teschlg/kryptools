@@ -2,7 +2,7 @@
 Lattice tools 2
 """
 
-from math import prod, inf
+from math import ceil, prod, inf
 from itertools import product
 from .la import Matrix, eye
 from .lat import Lattice
@@ -59,6 +59,10 @@ def babai_round_cvp(x: Matrix, U: Matrix) -> Matrix:
     k = s.applyfunc(round)
     return U * k
 
+def babai_round_bnd(U: Matrix) -> int:
+    "Bound for Babai's rounding algorithm for solving the CVP with respect to the sup norm."
+    return ceil(1 / (2 * max(U.inv()[i, :].norm(1) for i in range(U.rows)))) - 1
+
 def babai_plane_cvp(x: Matrix, U: Matrix) -> Matrix:
     "Babai's closest plane algorithm for approximately solving the CVP."
     Us = gram_schmidt(U)[0]
@@ -67,10 +71,10 @@ def babai_plane_cvp(x: Matrix, U: Matrix) -> Matrix:
         y = y - round(y.dot(Us[:, k]) / Us[:, k].norm2()) * U[:, k]
     return (x - y).applyfunc(round)
 
-def babai_plane_bnd(U: Matrix, p=2) -> float:
-    "Bound for Babai's closest plane algorithm for solving the CVP with respect to the Euclidean norm (p=2) or sup norm (p=inf)."
+def babai_plane_bnd(U: Matrix) -> float:
+    "Bound for Babai's closest plane algorithm for solving the CVP with respect to the Euclidean norm."
     Us = gram_schmidt(U)[0]
-    return float(0.5 * min(Us[:, i].norm(p) for i in range(Us.rows)))
+    return float(0.5 * min(Us[:, i].norm(2) for i in range(Us.rows)))
 
 def lll(V: Matrix, delta: float = 0.75, sort: bool = True) -> Matrix:
     "LLL algorithm for lattice reduction."
