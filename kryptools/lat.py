@@ -16,7 +16,7 @@ class Lattice():
 
     Example:
 
-    A lattice is defined with a matrix containing the basis vectors as columns
+    A lattice is defined with a matrix containing the basis vectors as columns (or as a list of basis vectors):
     >>> lat = Lattice(Matrix([[1, 2], [3, 4]]))
     >>> lat.lll()
     >>> lat  
@@ -300,7 +300,7 @@ class Lattice():
         self.Nu = None
         j = start
         if verbose:
-            print(f"Starting LLL at index {j}")
+            print(f"Starting {"Deep " if deep else ""}LLL at index {j} with delta={delta}")
         steps = 0
         while j < self.len:
             steps += 1
@@ -343,7 +343,8 @@ class Lattice():
         if verbose:
             print(f"Total number of steps: {steps}")
         if sort:
-            self.sort()
+            if self.sort():
+                print(f"Reorderd the basis")
 
     def project(self, start: int, end: int|None = None) -> "Lattice":
         "Project the lattice onto the span of the given range of Gram-Schmidt vectors."
@@ -424,7 +425,7 @@ class Lattice():
         self.bkz_round(blocksize = self.len, delta = 1, verbose = verbose)
 
     def sort(self) -> bool:
-        "Sort according to length."
+        "Sort the basis vectors according to length."
         if self.Nu is None:
             self.Nu = list(map(self.norm2, self.U))
         sort_idx = list(range(self.len))
@@ -434,7 +435,7 @@ class Lattice():
             if sort_idx[j] != j:
                 break
         if j == self.len - 1:
-            return True
+            return False # nothing to do
         self.U = [self.U[i] for i in sort_idx]
         self.Nu = [self.Nu[i] for i in sort_idx]
         if self.Us is not None:
