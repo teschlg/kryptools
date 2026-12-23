@@ -160,7 +160,7 @@ class Lattice():
                     self.Mu[l][i] = self.dot(self.U[l], self.U[i]) / self.Nu[i]
 
     def weight_reduce(self) -> bool:
-        "Pairwise reducte all weights of the basis vectors."
+        "Pairwise Lagrange reduce all weights of the basis vectors."
         reduced = False
         j = 1
         while j < self.len:
@@ -189,12 +189,12 @@ class Lattice():
         return reduced
 
     def hermite(self, verbose = False) -> None:
-        "Hermite algorithm for a weight reduced basis."
+        "Algorithm for a sorted pairwise Lagrange reduced basis."
         self.Us = None
         if self.Mu is None:
             self.compute_weights()
         if verbose:
-            print("Starting Hermite")
+            print("Starting pairwise Lagrange")
         steps = 0
         reduced = True
         while reduced:
@@ -292,7 +292,7 @@ class Lattice():
         for l in range(j + 1, self.Us_end):
             self.M[l][j - 1], self.M[l][j] = tmp1 * self.M[l][j] + tmp2 * self.M[l][j - 1],  self.M[l][j - 1] - oldM10 * self.M[l][j]
 
-    def lll(self, start: int = 1, delta: float = 0.75, sort = True, deep = False, verbose = False) -> None:
+    def lll(self, start: int = 1, delta: float = 0.75, sort = True, deep = False, unprojected = False, verbose = False) -> None:
         "LLL algorithm for lattice reduction."
         if not 0 < delta <= 1:
             raise ValueError(f"LLL reqires 0 < delta={delta} <= 1")
@@ -311,7 +311,12 @@ class Lattice():
                     print(f"Deleting vector {j}")
                 self.delete_vector(j)
                 continue
-            if deep:
+            if unprojected:
+                newN = None
+                k = j
+                if delta * self.norm2(self.U[j - 1]) > self.norm2(self.U[j]):  # compare norms
+                    k -= 1  # swap
+            elif deep:
                 newN = self.norm2(self.U[j])  # new norm if we insert at k = 0
                 k = 0
                 while delta * self.N[k] <= newN and k < j:  # Deep LLL test
