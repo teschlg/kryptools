@@ -343,8 +343,8 @@ class Lattice():
         if verbose:
             print(f"Total number of steps: {steps}")
         if sort:
-            if self.sort():
-                print(f"Reorderd the basis")
+            if self.sort() and verbose:
+                print(f"Basis reorderd")
 
     def project(self, start: int, end: int|None = None) -> "Lattice":
         "Project the lattice onto the span of the given range of Gram-Schmidt vectors."
