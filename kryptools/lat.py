@@ -300,7 +300,10 @@ class Lattice():
         self.Nu = None
         j = start
         if verbose:
-            print(f"Starting {"Deep " if deep else ""}LLL at index {j} with delta={delta}")
+            tmp =""
+            if deep:
+                tmp = "Deep "
+            print(f"Starting {tmp}LLL at index {j} with delta={delta}")
         steps = 0
         while j < self.len:
             steps += 1
