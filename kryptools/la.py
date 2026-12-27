@@ -1061,14 +1061,7 @@ class BinaryMatrix:
                 if row & mask:
                     b |= 1
             for i, row in enumerate(self.matrix):
-                parity = 0
-                tmp = row & b
-                while tmp:
-                    parity = ~parity
-                    tmp = tmp & (tmp - 1)
-                result[i] <<= 1
-                if parity:
-                    result[i] |= 1
+                result[i] = (result[i] << 1) | ((row & b).bit_count() & 1)
             mask >>= 1
         if self.rows == 1 and other.cols == 1:
             return result[0]
@@ -1154,17 +1147,7 @@ class BinaryMatrix:
             as_list = False
         if x >= 2**self.cols:
             raise ValueError("The length is larger than the number of columns!")
-        res = []
-        for row in self.matrix:
-            tmp = row & x
-            parity = 0
-            while tmp:
-                parity = ~parity
-                tmp = tmp & (tmp - 1)
-            if parity:
-                res.append(1)
-            else:
-                res.append(0)
+        res = [(row & x).bit_count() & 1 for row in self.matrix]
         if as_list:
             return res
         return self.from_bits(res)
