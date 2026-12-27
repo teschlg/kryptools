@@ -43,10 +43,12 @@ class Poly:
         self.strip()
         self.modulus = None
         if isinstance(cyclic, int):
+            zero = 0 * coeff[0]
+            one = zero**0
             if cyclic > 0:
-                modulus = [-1] + [0] * (cyclic - 1) + [1]  # x^n - 1
+                modulus = [-one] + [zero] * (cyclic - 1) + [one]  # x^n - 1
             elif cyclic < 0:
-                modulus = [1] + [0] * (-cyclic - 1) + [1]  # x^n + 1
+                modulus = [one] + [zero] * (-cyclic - 1) + [one]  # x^n + 1
         else:
             cyclic = 0
         self.cyclic = cyclic
