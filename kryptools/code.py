@@ -276,7 +276,7 @@ class HammingCode(BinaryCode):
         super().__init__(H, parity_check = True, minimum_distance = False)
         self.name = "Hamming"
         self.d = 3
-        # Systematic encoding can permute H. Its rightmost column is bit 0.
+        # systematic encoding can permute H (its rightmost column is bit 0)
         self._error_bits = {
             column: bit for bit, column in enumerate(reversed(self.H.transpose().matrix))
         }
@@ -299,10 +299,16 @@ class SimplexCode(BinaryCode):
     def __init__(self, h: int):
         if not isinstance(h, int) or h < 2:
             raise ValueError("h must be an integer of at least 2.")
-        # The exponent table lists 1, alpha, ..., alpha**(2**h - 2).
-        # Its first m entries form a basis, so no column permutation is needed.
-        gf = GF2(h, cached=True)
-        G = BinaryMatrix([int(a) for a in gf.exp], cols = h).transpose()
+        # compute th exponent table lists 1, g, ..., g**(2**h - 2).
+        # its first m entries form a basis, so no column permutation is needed
+        gf = GF2(h)
+        g = gf.generator()
+        gj = gf.one()
+        tmp = []
+        for j in range(gf.mult_order):
+            tmp.append(int(gj))
+            gj *= g
+        G = BinaryMatrix(tmp, cols = h).transpose()
         super().__init__(G, systematic = True, minimum_distance = False)
         self.name = "Simplex"
         self.d = 1 << (h - 1)
@@ -310,15 +316,15 @@ class SimplexCode(BinaryCode):
 
     def correct(self, syndrome: int) -> int:
         "Return the error of weight at most the correction radius, if one exists."
-        # With H = [P^T | I], the word (0, syndrome) has the given syndrome.
-        # Index its bits by the systematic generator columns and set r[0] = 0.
+        # with H = [P^T | I], the word (0, syndrome) has the given syndrome
+        # index its bits by the systematic generator columns and set r[0] = 0
         r = [0] * (self.n + 1)
         for a, bit in zip(self.Gt.matrix, self.G.to_bits(syndrome, self.n)):
             r[a] = bit
         x = 0
         for i in range(self.k):
             e = 1 << i
-            # Each disjoint pair {a, a ^ e} votes once for bit i.
+            # each disjoint pair {a, a ^ e} votes once for bit i
             votes = sum(r[a] ^ r[a ^ e] for a in range(self.n + 1) if not a & e)
             if 2 * votes > self.d:
                 x |= e
