@@ -43,7 +43,7 @@ class BinaryCode():
     
     """
 
-    def __init__(self, G: BinaryMatrix, systematic: bool = True, parity_check = False, minimum_distance = True):
+    def __init__(self, G: BinaryMatrix, systematic: bool = True, parity_check: bool = False, minimum_distance: bool = True):
         if isinstance(G, list):
             G = BinaryMatrix(G)
         elif isinstance(G, Matrix):
@@ -86,6 +86,7 @@ class BinaryCode():
             self.Gi = self.Gt.inv(left=True)
             self.Gi.delete_rows(range(G.rows, G.cols))
         self.d = None  # minimum distance
+        self.cyclic: bool | None = None  # cached result of is_cyclic()
         self.name = "linear"
         self.syndrome_table = None # syndrome table
         if minimum_distance:
@@ -99,6 +100,34 @@ class BinaryCode():
         if self.d is not None:
             out += f", {self.d}"
         return out + "] code."
+
+    def dual(self, systematic: bool = True) -> "BinaryCode":
+        "Return the dual code"
+        return BinaryCode(self.H, systematic = systematic)
+
+    def is_cyclic(self) -> bool:
+        "Return whether the code is closed under cyclic shifts."
+        if self.cyclic is not None:
+            return self.cyclic
+        for row in self.G.matrix:
+            # Rotate right by one bit and check for a nonzero syndrome.
+            shifted = (row >> 1) | ((row & 1) << (self.n - 1))
+            for h in self.H.matrix:
+                if (shifted & h).bit_count() & 1:
+                    self.cyclic = False
+                    return False
+        self.cyclic = True
+        return self.cyclic
+
+    def generator_poly(self) -> Poly:
+        "Return the generator polynomial for a cyclic code."
+        if not self.is_cyclic():
+            raise ValueError("The code is not cyclic.")
+        # In echelon form the last row represents x**(k - 1) * g(x).
+        # Skip its first k - 1 zero coordinates to recover g(x).
+        G = self.G if self.systematic else self.G.rref(reduce=False)
+        coeff = G.to_bits(G.matrix[-1], self.n - self.k + 1)
+        return Poly(coeff, ring=GF2(1))
 
     def encode(self, x: list|int) -> list|int:
         "Encode a given int or list."
@@ -152,7 +181,7 @@ class BinaryCode():
         return self.G.from_bits(xx)
 
     def build_syndrome_table(self, t: int|None = None) -> None:
-        "Correct a given syndrome."
+        "Build a syndrome table."
         if self.syndrome_table:
             return
         if t is None:
@@ -179,7 +208,8 @@ class BinaryCode():
         if self.d is not None:
             return self.d
         ranks = [ self.k ]
-        Gammas = [ self.G ]
+        # The first lower bound assumes an identity block in the generator.
+        Gammas = [self.G if self.systematic else self.G.left_standard_form()]
         start = self.k
         while start < self.n:
             GG = Gammas[-1].rref(start = start)
@@ -198,11 +228,7 @@ class BinaryCode():
                 GG = GG.transpose()
                 x = 2**i - 1
                 while x < 2**self.k:
-                    d = 0
-                    c = GG.apply(x)
-                    while c:
-                        c &= c - 1
-                        d += 1
+                    d = GG.apply(x).bit_count()
                     if d_lower and d <= d_lower:  # known lower bound
                         self.d = d
                         return d
@@ -225,7 +251,7 @@ class BinaryCode():
 
 class HammingCode(BinaryCode):
     """
-    Binary Hamming code.
+    Binary Hamming code with parameters [2**h - 1, 2**h - h - 1, 3].
 
     Example:
 
@@ -236,12 +262,13 @@ class HammingCode(BinaryCode):
     [1, 1, 0, 1, 0, 0, 1]
 
     Decoding can correct one error:
-    >>> bc.decode([1, 1, 1, 1, 0, 0, 1])
+    >>> hc.decode([1, 1, 1, 1, 0, 0, 1])
     [1, 1, 0, 1]
-    
     """
 
     def __init__(self, h: int):
+        if not isinstance(h, int) or h < 2:
+            raise ValueError("h must be an integer of at least 2.")
         H = []
         for i in range(1,2**h):
             H.append([int(d) for d in str(format(i, "0" + str(h) + "b"))])
@@ -249,10 +276,57 @@ class HammingCode(BinaryCode):
         super().__init__(H, parity_check = True, minimum_distance = False)
         self.name = "Hamming"
         self.d = 3
+        # Systematic encoding can permute H. Its rightmost column is bit 0.
+        self._error_bits = {
+            column: bit for bit, column in enumerate(reversed(self.H.transpose().matrix))
+        }
 
     def correct(self, syndrome: int) -> int:
         "Return the error for a given syndrome."
-        return 1 << (self.n - syndrome)  # for a Hamming code the syndrom gives the position of the error
+        return 0 if syndrome == 0 else 1 << self._error_bits[syndrome]
+
+class SimplexCode(BinaryCode):
+    """
+    Cyclic binary simplex code with parameters [2**h - 1, h, 2**(h - 1)].
+
+    Majority decoding corrects up to 2**(h - 2) - 1 errors.
+
+    >>> sc = SimplexCode(4)
+    >>> sc.decode(sc.encode(9) ^ 0b111)
+    9
+    """
+
+    def __init__(self, h: int):
+        if not isinstance(h, int) or h < 2:
+            raise ValueError("h must be an integer of at least 2.")
+        # The exponent table lists 1, alpha, ..., alpha**(2**h - 2).
+        # Its first m entries form a basis, so no column permutation is needed.
+        gf = GF2(h, cached=True)
+        G = BinaryMatrix([int(a) for a in gf.exp], cols = h).transpose()
+        super().__init__(G, systematic = True, minimum_distance = False)
+        self.name = "Simplex"
+        self.d = 1 << (h - 1)
+        self.cyclic = True
+
+    def correct(self, syndrome: int) -> int:
+        "Return the error of weight at most the correction radius, if one exists."
+        # With H = [P^T | I], the word (0, syndrome) has the given syndrome.
+        # Index its bits by the systematic generator columns and set r[0] = 0.
+        r = [0] * (self.n + 1)
+        for a, bit in zip(self.Gt.matrix, self.G.to_bits(syndrome, self.n)):
+            r[a] = bit
+        x = 0
+        for i in range(self.k):
+            e = 1 << i
+            # Each disjoint pair {a, a ^ e} votes once for bit i.
+            votes = sum(r[a] ^ r[a ^ e] for a in range(self.n + 1) if not (a & e))
+            if 2 * votes > self.d:
+                x |= e
+        error = syndrome ^ self.encode(x)
+        if error.bit_count() > self.correction_cap():
+            raise NotImplementedError("Error beyond correction capability.")
+        return error
+
 
 class GolayCode(BinaryCode):
     """
@@ -336,8 +410,14 @@ class GoppaCode(BinaryCode):
     
     """
 
-    def __init__(self, gf: GF2, g: Poly, alpha: list["GF2Point"], systematic: bool = True, minimum_distance = False):
-        if not all(map(lambda x: x in gf, alpha)):
+    def __init__(self, gf: GF2, g: Poly, alpha: list["GF2Point"]|None = None, systematic: bool = True, minimum_distance = False):
+        one = gf.one()
+        if alpha is None: # choose all possible points
+            alpha = []
+            for x in gf:
+                if Poly([-x, one]).gcd(g).coeff == [one]:
+                    alpha.append(x)
+        elif not all(map(lambda x: x in gf, alpha)):
             raise ValueError("All elements of alpha must be from the Galois field!")
         if not g.rabin_test():
             raise ValueError("The polynomial g must be irreducible!")
@@ -345,7 +425,6 @@ class GoppaCode(BinaryCode):
         self.g = g  # polynomial
         # Compute the parity check matrix
         H = []
-        one = gf.one()
         for x in alpha:
             H.append(int(Poly([-x, one], modulus = g).inv()))
         H = BinaryMatrix(H).transpose()

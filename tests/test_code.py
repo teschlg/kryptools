@@ -1,8 +1,8 @@
 # pragma pylint: disable=C0114,C0116
 import pytest  # pylint: disable=W0611
 from random import randint, seed  # pylint: disable=C0411
-from kryptools import Zmod, GF2, Poly, Matrix
-from kryptools import gen2pchk, GoppaCode, CyclicCode, ReedSolomonCode, BCHCode
+from kryptools import Zmod, GF2, Poly, Matrix, BinaryMatrix
+from kryptools import gen2pchk, HammingCode, SimplexCode, GoppaCode, CyclicCode, ReedSolomonCode, BCHCode
 
 seed(0)
 Z_2 = Zmod(2)
@@ -23,6 +23,36 @@ def test_gen2pchk():
 
 num_tests = 10
 
+def test_Hamming():
+        for h in [ 2, 3, 4, 5 ]:
+            hc = HammingCode(h)
+            hc.d = None
+            assert hc.minimum_distance() == 3
+            assert hc.correction_cap() == 1
+            assert hc.is_cyclic() == (h == 2)
+            for _ in range(num_tests):
+                x = [ randint(0,1) for _ in range(hc.G.rows) ]
+                y = hc.encode(x)
+                i = randint(0, hc.G.cols-1)
+                y[i] = 1 - y[i]
+                assert hc.decode(y) == x, (h, i)
+
+def test_Simplex():
+        for h in [ 2, 3, 4, 5 ]:
+            sc = SimplexCode(h)
+            sc.d = None
+            assert sc.minimum_distance() == 2**(h - 1)
+            t = sc.correction_cap()
+            sc.cyclic = None
+            assert sc.is_cyclic() == True
+            for _ in range(num_tests):
+                x = [ randint(0,1) for _ in range(sc.G.rows) ]
+                y = sc.encode(x)
+                for _ in range(t):
+                    i = randint(0, sc.G.cols-1)
+                    y[i] = 1 - y[i]
+                assert sc.decode(y) == x
+
 def test_Goppa():
     for gf, t in [ [GF2(4), 3],  [GF2(6), 4]]:
         found = False
@@ -30,16 +60,16 @@ def test_Goppa():
             c = [randint(0,gf.order-1) for _ in range(t)] + [1]
             g = Poly(c, ring = gf)
             found = g.rabin_test()
-        alpha = list(gf)
 
-        goppa = GoppaCode(gf, g, alpha)
+        goppa = GoppaCode(gf, g)
+        assert len(goppa.alpha) == len(list(gf))
         assert not goppa.H * goppa.G.transpose()
         for _ in range(num_tests):
             x = [ randint(0,1) for _ in range(goppa.G.rows) ]
             y = goppa.encode(x)
             for _ in range(t):
                 i = randint(0, goppa.G.cols-1)
-                y[i] = 1- y[i]
+                y[i] = 1 - y[i]
             assert goppa.decode(y) == x
 
 def test_Cyclic():
@@ -56,6 +86,12 @@ def test_Cyclic():
             x = [ gf(randint(0, cc.order-1)) for _ in range(cc.k) ]
             y = cc.encode(x)
             assert cc.decode(y) == x
+        for h in [2, 3, 4, 5]:
+            sc = SimplexCode(h)
+            g = sc.generator_poly()
+            cc = CyclicCode(sc.n, g)
+            assert not sc.H * BinaryMatrix(cc.generator_matrix().transpose())
+            assert not BinaryMatrix(cc.check_matrix()) * sc.Gt
 
 def test_ReedSolomon():
     for gf, k in [ [Zmod(13), 3],  [GF2(6), 4]]:
