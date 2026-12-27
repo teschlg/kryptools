@@ -305,7 +305,7 @@ class SimplexCode(BinaryCode):
         g = gf.generator()
         gj = gf.one()
         tmp = []
-        for j in range(gf.mult_order):
+        for _ in range(gf.mult_order):
             tmp.append(int(gj))
             gj *= g
         G = BinaryMatrix(tmp, cols = h).transpose()
