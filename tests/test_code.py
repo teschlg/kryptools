@@ -24,34 +24,34 @@ def test_gen2pchk():
 num_tests = 10
 
 def test_Hamming():
-        for h in [ 2, 3, 4, 5 ]:
-            hc = HammingCode(h)
-            hc.d = None
-            assert hc.minimum_distance() == 3
-            assert hc.correction_cap() == 1
-            assert hc.is_cyclic() == (h == 2)
-            for _ in range(num_tests):
-                x = [ randint(0,1) for _ in range(hc.G.rows) ]
-                y = hc.encode(x)
-                i = randint(0, hc.G.cols-1)
-                y[i] = 1 - y[i]
-                assert hc.decode(y) == x, (h, i)
+    for h in [ 2, 3, 4, 5 ]:
+        hc = HammingCode(h)
+        hc.d = None
+        assert hc.minimum_distance() == 3
+        assert hc.correction_cap() == 1
+        assert hc.is_cyclic() == (h == 2)
+        for _ in range(num_tests):
+            x = [ randint(0,1) for _ in range(hc.G.rows) ]
+            y = hc.encode(x)
+            i = randint(0, hc.G.cols-1)
+            y[i] = 1 - y[i]
+            assert hc.decode(y) == x, (h, i)
 
 def test_Simplex():
-        for h in [ 2, 3, 4, 5 ]:
-            sc = SimplexCode(h)
-            sc.d = None
-            assert sc.minimum_distance() == 2**(h - 1)
-            t = sc.correction_cap()
-            sc.cyclic = None
-            assert sc.is_cyclic() == True
-            for _ in range(num_tests):
-                x = [ randint(0,1) for _ in range(sc.G.rows) ]
-                y = sc.encode(x)
-                for _ in range(t):
-                    i = randint(0, sc.G.cols-1)
-                    y[i] = 1 - y[i]
-                assert sc.decode(y) == x
+    for h in [ 2, 3, 4, 5 ]:
+        sc = SimplexCode(h)
+        sc.d = None
+        assert sc.minimum_distance() == 2**(h - 1)
+        t = sc.correction_cap()
+        sc.cyclic = None
+        assert sc.is_cyclic() is True
+        for _ in range(num_tests):
+            x = [ randint(0,1) for _ in range(sc.G.rows) ]
+            y = sc.encode(x)
+            for _ in range(t):
+                i = randint(0, sc.G.cols-1)
+                y[i] = 1 - y[i]
+            assert sc.decode(y) == x
 
 def test_Goppa():
     for gf, t in [ [GF2(4), 3],  [GF2(6), 4]]:

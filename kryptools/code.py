@@ -319,7 +319,7 @@ class SimplexCode(BinaryCode):
         for i in range(self.k):
             e = 1 << i
             # Each disjoint pair {a, a ^ e} votes once for bit i.
-            votes = sum(r[a] ^ r[a ^ e] for a in range(self.n + 1) if not (a & e))
+            votes = sum(r[a] ^ r[a ^ e] for a in range(self.n + 1) if not a & e)
             if 2 * votes > self.d:
                 x |= e
         error = syndrome ^ self.encode(x)
